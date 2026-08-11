@@ -1,0 +1,59 @@
+version: 1.0.0
+transmitters: 3
+receivers: 2
+
+dataset:
+  num_samples: 1000
+  seed: 42
+
+simulation:
+  simulation_duration: 100 # simulation duration in seconds
+  signal_duration: 0.100 # duration of each transmitted signal (entry) in seconds. Approximated in simulation to create integer number of frames.
+
+carrier:
+  frequencies:
+    [500e6, 600e6, 700e6]
+  powers:
+    [1.0, 1.5, 2.0]
+
+clock:
+  # default parameters applied when an entry for a device is missing
+  default:
+    offset_std: 1e-7
+    drift_std: 1e-9
+
+  # per-transmitter clock parameter overrides (length may be shorter than `transmitters`)
+  transmitters:
+    - offset_std: 5e-8
+      drift_std: 2e-9
+    - offset_std: 1e-7
+      drift_std: 1e-9
+    - offset_std: 2e-7
+      drift_std: 5e-10
+
+  # per-receiver clock parameter overrides
+  receivers:
+    - offset_std: 1e-7
+      drift_std: 1e-9
+    - offset_std: 3e-8
+      drift_std: 1.5e-9
+
+position:
+  transmitters:
+    - [3713566.749, 5318168.912, 0.0]
+    - [3717807.200, 5302520.055, 0.0]
+    - [3731743.562, 5286399.813, 0.0]
+
+  receivers:
+    - [3715711.714, 5311944.646, 0.0] # Medipol North Campus
+    - [3720695.882, 5303887.762, 0.0] # Umraniye
+
+velocity:
+  transmitters:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+
+  receivers:
+    - [1000, 1000, 0.0] # UAV, velocities need more realistic values
+    - [0.0, 0.0, 0.0] # reference
