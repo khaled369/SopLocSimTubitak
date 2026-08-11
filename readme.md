@@ -1,6 +1,5 @@
-o build a robust and scalable software architecture for your scientific dataset project involving transmitted and received signals, positions, and unsynchronized clocks, here's a proposed object-oriented design with clearly defined classes and responsibilities:
+Classes
 
-Core Classes and Their Responsibilities
 1. Signal
 
 Attributes: data, timestamp, frequency, modulation, duration
