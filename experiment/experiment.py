@@ -59,5 +59,6 @@ class Experiment:
                         "transmitter_clock": tx.clock.to_dict(),
                         "receiver_clock": rx.clock.to_dict(),
                         "modulation": signal.modulation,
+                        "standard": signal.standard,
                         "carrier_frequency": signal.carrier_frequency
                     }

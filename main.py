@@ -36,23 +36,18 @@ def load_config(path):
         with open(path, "r") as f:
             return json.load(f) or {}
 
-def _make_clock_from_cfg(cfg):
+def _make_clock_from_cfg(cfg, rng=None):
     """
-    Create a Clock instance from a config dict `cfg`.
-    If Clock accepts kwargs, pass them; otherwise set attributes on the instance.
+    Create a Clock from explicit values or normally distributed offset/drift.
     """
     cfg = cfg or {}
-    try:
-        return Clock(**cfg)
-    except TypeError:
-        c = Clock()
-        for k, v in cfg.items():
-            try:
-                setattr(c, k, v)
-            except Exception:
-                # ignore unknown/readonly attributes
-                pass
-        return c
+    rng = rng or np.random.default_rng()
+    if "offset" in cfg or "skew" in cfg:
+        return Clock(offset=float(cfg.get("offset", 0.0)), skew=float(cfg.get("skew", 1.0)))
+    return Clock(
+        offset=float(rng.normal(0.0, float(cfg.get("offset_std", 0.0)))),
+        skew=1.0 + float(rng.normal(0.0, float(cfg.get("drift_std", 0.0)))),
+    )
 
 def  build_components(args, config):
     """
@@ -80,6 +75,7 @@ def  build_components(args, config):
     tx_clock_cfgs = clock_cfg.get("transmitters", []) or []
     rx_clock_cfgs = clock_cfg.get("receivers", []) or []
     default_cfg = clock_cfg.get("default", {})
+    rng = np.random.default_rng((config.get("dataset", {}) or {}).get("seed"))
 
     position_cfg = config.get("position", {}) or {}
     tx_positions = position_cfg.get("transmitters", []) or []
@@ -93,30 +89,37 @@ def  build_components(args, config):
     carrier_frequencies = carriers_cfg.get("frequencies", []) or []
     carrier_powers = carriers_cfg.get("powers", []) or []
 
+    transmission_cfg = config.get("transmission", {}) or {}
+    default_transmission = transmission_cfg.get("default", "PAL")
+    tx_transmissions = transmission_cfg.get("transmitters", []) or []
+    dab_cfg = transmission_cfg.get("dab", {}) or {}
+    dab_plus_cfg = transmission_cfg.get("dab_plus", {}) or {}
+    fm_cfg = transmission_cfg.get("fm", {}) or {}
+
     transmitters = []
     # tx_clocks = []
     for i in range(num_tx):
         cfg_i = tx_clock_cfgs[i] if i < len(tx_clock_cfgs) else default_cfg
-        clk = _make_clock_from_cfg(cfg_i)
+        clk = _make_clock_from_cfg(cfg_i, rng)
         
         # Correctly initialize Position with both coordinates and velocity
         pos_val = tx_positions[i] if i < len(tx_positions) else [0, 0, 0]
         vel_val = tx_velocity[i] if i < len(tx_velocity) else [0, 0, 0]
         pos_obj = Position(np.array(pos_val), np.array(vel_val))
+        transmission_type = tx_transmissions[i] if i < len(tx_transmissions) else default_transmission
+        type_cfg = {
+            "DAB": dab_cfg,
+            "DAB+": dab_plus_cfg,
+            "FM": fm_cfg,
+        }.get(str(transmission_type).upper(), {})
         
-        try:
-            t = Transmitter(id=i, 
-                            position=pos_obj, 
-                            clock=clk, 
-                            carrier_frequency=float(carrier_frequencies[i]) if i < len(carrier_frequencies) else None,
-                            power=carrier_powers[i] if i < len(carrier_powers) else None)
-        except TypeError:
-            t = Transmitter()
-            try:
-                setattr(t, "clock", clk)
-                setattr(t, "position", pos_obj)
-            except Exception:
-                pass
+        t = Transmitter(id=i,
+                        position=pos_obj,
+                        clock=clk,
+                        carrier_frequency=float(carrier_frequencies[i]) if i < len(carrier_frequencies) else None,
+                        power=carrier_powers[i] if i < len(carrier_powers) else None,
+                        transmission_type=transmission_type,
+                        transmission_config=type_cfg)
         transmitters.append(t)
         # tx_clocks.append(clk)
 
@@ -124,24 +127,17 @@ def  build_components(args, config):
     rx_clocks = []
     for i in range(num_rx):
         cfg_i = rx_clock_cfgs[i] if i < len(rx_clock_cfgs) else default_cfg
-        clk = _make_clock_from_cfg(cfg_i)
+        clk = _make_clock_from_cfg(cfg_i, rng)
         
         pos_val = rx_positions[i] if i < len(rx_positions) else [0, 0, 0]
         vel_val = rx_velocity[i] if i < len(rx_velocity) else [0, 0, 0]
         pos_obj = Position(np.array(pos_val), np.array(vel_val))
         
-        try:
-            r = Receiver(id=i, position=pos_obj, clock=clk)
-        except TypeError:
-            r = Receiver()
-            try:
-                setattr(r, "clock", clk)
-            except Exception:
-                pass
+        r = Receiver(id=i, position=pos_obj, clock=clk)
         receivers.append(r)
         rx_clocks.append(clk)
 
-    channel = Channel()
+    channel = Channel(**(config.get("channel", {}) or {}))
     clock = None  # legacy single clock removed in favor of per-device clocks
 
     dataset_builder = DatasetBuilder()

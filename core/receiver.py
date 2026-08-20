@@ -34,7 +34,10 @@ class Receiver:
         rx_signal.apply_channel(channel, transmitter.position, self.position, tx_id=transmitter.id, rx_id=self.id)
 
         # Timestamp the received signal using the receiver's clock
-        timestamp = self.clock.get_local_time(signal.timestamp)
+        arrival_time = signal.timestamp + channel.propagation_delay(
+            transmitter.position, self.position)
+        rx_signal.timestamp = arrival_time
+        timestamp = self.clock.get_local_time(arrival_time)
 
         # Store the received signal and its timestamp
         # Overwrite the list to prevent memory accumulation

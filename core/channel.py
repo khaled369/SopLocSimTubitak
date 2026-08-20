@@ -23,9 +23,8 @@ class Channel:
     def _get_complex_data(self, data):
         """Convert interleaved IQ or real data to complex numpy array."""
         arr = np.asarray(data)
-        if arr.ndim == 1 and len(arr) % 2 == 0:
-            # Assume interleaved IQ: [I0, Q0, I1, Q1, ...]
-            return arr[0::2] + 1j * arr[1::2], True
+        # Signal samples are either real-valued (PAL) or a native complex
+        # array (DAB).  Length alone is not enough to identify interleaved IQ.
         return arr.astype(complex), False
 
     def _get_interleaved_data(self, complex_arr):
@@ -34,6 +33,13 @@ class Channel:
         res[0::2] = complex_arr.real
         res[1::2] = complex_arr.imag
         return res
+
+    def propagation_delay(self, tx_position, rx_position, delay=None):
+        """Return geometric propagation delay plus an optional channel delay."""
+        if tx_position is None or rx_position is None:
+            raise ValueError("tx_position and rx_position are required")
+        extra_delay = self.delay if delay is None else float(delay)
+        return tx_position.distance_to(rx_position) / 3e8 + extra_delay
 
     def apply(self, signal, carrier_frequency=0, sample_rate=1e6, delay=None, 
               per_sample_fading=False, tx_position=None, rx_position=None, 
@@ -88,7 +94,8 @@ class Channel:
         dist_vec = np.sqrt(np.sum((rel_p0[None, :] + rel_v[None, :] * t_rel[:, None])**2, axis=1))
         
         # Propagation delay tau(t) = dist(t) / c
-        tau_vec = dist_vec / 3e8
+        extra_delay = self.delay if delay is None else float(delay)
+        tau_vec = dist_vec / 3e8 + extra_delay
         t_ref = t_out - tau_vec # The time the signal was transmitted
         
         # 4. Resample transmitter buffer

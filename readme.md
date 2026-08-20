@@ -103,11 +103,44 @@ Included simulation effects:
 1. Clock mismatch between receivers.
 2. PAL signal generation from parameters
 3. Same transmission type from multiple transmitters.
+4. DAB Mode-I-like complex-baseband OFDM generation (QPSK, 2.048 MHz).
+5. DAB+ Mode-I-like complex-baseband OFDM generation (QPSK, 2.048 MHz).
+6. Complex-baseband wideband FM generation.
+
+## Transmission types
+
+`PAL` is the default transmission type.  Select a type per transmitter in
+`config.yaml`:
+
+```yaml
+transmission:
+  default: PAL
+  transmitters: [PAL, DAB, DAB+]
+  dab:
+    seed: 42
+  dab_plus:
+    seed: 43
+  fm:
+    sample_rate: 228000
+    audio_frequency: 1000
+    frequency_deviation: 75000
+```
+
+The DAB generator uses DAB Mode-I waveform parameters (2,048-point OFDM,
+1,536 active carriers, and a 504-sample guard interval). It is suitable for
+propagation, timing, and Doppler simulation, but it does not yet implement a
+fully standards-compliant DAB multiplex or audio codec.
+
+DAB+ uses the same RF waveform parameters as DAB, but is recorded as a
+separate `DAB+` signal type with an independent payload sequence. It does not
+yet encode HE-AAC v2 programme audio or construct a complete DAB+ multiplex.
+
+FM produces a continuous single-tone, complex-baseband waveform. Its default
+configuration models broadcast-style wideband FM: a 1 kHz audio tone and
+75 kHz frequency deviation at a 228 kHz sample rate.
 
 Excluded simulation effects:
 1. Sample drop at receivers.
 2. Signal loading from extra file
 3. carrier frequency offset
 4. Unique Tx clocks
-
-

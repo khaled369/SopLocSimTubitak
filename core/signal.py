@@ -1,6 +1,5 @@
 
 import numpy as np  
-import matplotlib.pyplot as plt
 from transmissionTypes.pal import PalSignalGenerator
 from core.channel import Channel
 import core.position
@@ -42,6 +41,7 @@ class Signal:
         """
         if self.data is None:
             raise ValueError("No data to visualize")
+        import matplotlib.pyplot as plt
         data = np.asarray(self.data)
         n = data.size
         if n == 0:
@@ -72,13 +72,20 @@ class Signal:
             'timestamp': self.timestamp,
             'carrier_frequency': self.carrier_frequency,
             'modulation': self.modulation,
+            'standard': self.standard,
+            'sample_rate': self.sample_rate,
             'duration': self.duration
         }
 
     @classmethod
     def from_dict(cls, d):
         """Create Signal object from dictionary."""
-        signal = cls()
+        # Supply an empty array so deserialization does not trigger implicit
+        # PAL waveform generation before restoring the serialized samples.
+        signal = cls(data=np.empty(0), sample_rate=d.get('sample_rate'),
+                     carrier_frequency=d.get('carrier_frequency'),
+                     timestamp=d.get('timestamp'), modulation=d.get('modulation'),
+                     standard=d.get('standard'), duration=d.get('duration', 0.1))
         if d.get('data') is not None:
             data_bytes = base64.b64decode(d['data'])
             signal.data = np.frombuffer(data_bytes, dtype=np.dtype(d['data_dtype']))
@@ -87,6 +94,8 @@ class Signal:
         signal.timestamp = d.get('timestamp')
         signal.carrier_frequency = d.get('carrier_frequency')
         signal.modulation = d.get('modulation')
+        signal.standard = d.get('standard')
+        signal.sample_rate = d.get('sample_rate')
         signal.duration = d.get('duration')
         return signal
 

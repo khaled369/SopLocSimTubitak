@@ -16,6 +16,25 @@ carrier:
   powers:
     [1.0, 1.5, 2.0]
 
+# PAL remains the default. DAB, DAB+, and FM generate complex-baseband waveforms.
+transmission:
+  default: PAL
+  transmitters: [PAL, DAB, DAB+]
+  dab:
+    seed: 42
+  dab_plus:
+    seed: 43
+  fm:
+    sample_rate: 228000
+    audio_frequency: 1000
+    frequency_deviation: 75000
+
+channel:
+  path_loss: 1.0
+  noise_level: 0.0
+  delay: 0.0
+  fading_scale: 0.0
+
 clock:
   # default parameters applied when an entry for a device is missing
   default:

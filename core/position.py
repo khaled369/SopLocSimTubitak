@@ -8,15 +8,6 @@ class Position:
     Methods: distance_to(other), as_vector()
     Purpose: Encapsulates spatial information and geometric operations.
     """
-    def __init__(self, x, y, z=None, velX=0, velY=0, velZ=0, timestamp=0):
-        self.x = x
-        self.y = y
-        self.z = z
-        self.velX = velX
-        self.velY = velY    
-        self.velZ = velZ
-        self.timestamp = timestamp
-
     def update(self, delta_t, new_timestamp=None):
         if delta_t is None and new_timestamp is None:
             raise ValueError("Either delta_t or new_timestamp must be provided")
@@ -29,14 +20,29 @@ class Position:
             self.z += self.velZ * delta_t
         self.timestamp += delta_t
     
-    def __init__(self, pos: np.ndarray, vel: np.ndarray = None, timstamp: float = 0):
-        self.x = pos[0]
-        self.y = pos[1]
-        self.z = pos[2]
-        self.velX = vel[0] if vel is not None else 0
-        self.velY = vel[1] if vel is not None else 0
-        self.velZ = vel[2] if vel is not None else 0
-        self.timestamp = timstamp
+    def __init__(self, pos=None, vel=None, timestamp=0, *, x=None, y=None, z=None,
+                 velX=0, velY=0, velZ=0, timstamp=None):
+        """Create a position from vectors or explicit Cartesian coordinates."""
+        if timstamp is not None:
+            timestamp = timstamp
+        if pos is not None:
+            pos = np.asarray(pos, dtype=float)
+            if pos.shape != (3,):
+                raise ValueError("pos must contain exactly three coordinates")
+            self.x, self.y, self.z = pos
+            if vel is not None:
+                vel = np.asarray(vel, dtype=float)
+                if vel.shape != (3,):
+                    raise ValueError("vel must contain exactly three components")
+                self.velX, self.velY, self.velZ = vel
+            else:
+                self.velX = self.velY = self.velZ = 0.0
+        elif x is not None and y is not None:
+            self.x, self.y, self.z = float(x), float(y), None if z is None else float(z)
+            self.velX, self.velY, self.velZ = float(velX), float(velY), float(velZ)
+        else:
+            raise ValueError("provide either pos or x and y")
+        self.timestamp = float(timestamp)
 
     def fromWGS84(self, longitude, latitude):
         from utils.utils import wgs84_to_cartesian
@@ -80,9 +86,9 @@ class Position:
                 timestamp=float(d.get('timestamp', 0))
             )
         else:
-            pos = np.array([d['pos']]) if isinstance(d['pos'], list) else d['pos']
-            vel = np.array([d['vel']]) if 'vel' in d else None
-            return cls(pos=pos, vel=vel, timstamp=float(d.get('timestamp', 0)))
+            pos = np.asarray(d['pos'], dtype=float)
+            vel = np.asarray(d['vel'], dtype=float) if 'vel' in d else None
+            return cls(pos=pos, vel=vel, timestamp=float(d.get('timestamp', 0)))
 
     def to_json(self):
         """Convert Position object to JSON string."""
