@@ -9,6 +9,7 @@ from core.receiver import Receiver
 from core.signal import Signal
 from core.transmitter import Transmitter
 from experiment.experiment import Experiment
+from transmissionTypes.dab import DabSignalGenerator
 
 
 class TransmissionTypeTests(unittest.TestCase):
@@ -44,6 +45,20 @@ class TransmissionTypeTests(unittest.TestCase):
                 self.assertEqual(restored.standard, standard)
                 self.assertEqual(restored.sample_rate, signal.sample_rate)
                 self.assertTrue(np.array_equal(restored.data, signal.data))
+
+    def test_dab_mode_i_frame_structure(self):
+        frame = DabSignalGenerator(seed=1).generate_frame()
+        self.assertEqual(len(frame), DabSignalGenerator.FRAME_SAMPLES)
+        self.assertTrue(np.all(frame[:DabSignalGenerator.NULL_SAMPLES] == 0))
+        self.assertEqual(
+            DabSignalGenerator.FRAME_SAMPLES,
+            DabSignalGenerator.NULL_SAMPLES
+            + DabSignalGenerator.SYMBOLS_PER_FRAME * DabSignalGenerator.SYMBOL_SAMPLES,
+        )
+        carrier_bins = DabSignalGenerator._mode_i_carrier_bins()
+        self.assertEqual(len(carrier_bins), DabSignalGenerator.ACTIVE_CARRIERS)
+        self.assertEqual(len(set(carrier_bins.tolist())), DabSignalGenerator.ACTIVE_CARRIERS)
+        self.assertNotIn(0, carrier_bins)
 
     def test_receiver_timestamp_includes_propagation_and_channel_delay(self):
         transmitter = Transmitter(

@@ -13,4 +13,4 @@ from transmissionTypes.dab import DabSignalGenerator
 class DabPlusSignalGenerator(DabSignalGenerator):
     """Produce a DAB+ Mode-I-like OFDM waveform with an independent payload RNG."""
 
-    MODULATION = "QPSK-OFDM (DAB+)"
+    MODULATION = "D-QPSK-OFDM (DAB+)"

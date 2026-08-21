@@ -126,14 +126,16 @@ transmission:
     frequency_deviation: 75000
 ```
 
-The DAB generator uses DAB Mode-I waveform parameters (2,048-point OFDM,
-1,536 active carriers, and a 504-sample guard interval). It is suitable for
-propagation, timing, and Doppler simulation, but it does not yet implement a
-fully standards-compliant DAB multiplex or audio codec.
+The DAB generator implements Mode-I timing (96 ms frames, a 2,656-sample null
+symbol, 2,048-point OFDM, 1,536 active carriers, a 504-sample guard interval,
+frequency interleaving, and differential QPSK). It is suitable for
+propagation, timing, and Doppler simulation. The ETSI phase-reference symbol,
+FIC/MSC framing, coding, and audio payload remain to be implemented before it
+can be used for interoperability or conformance testing.
 
-DAB+ uses the same RF waveform parameters as DAB, but is recorded as a
-separate `DAB+` signal type with an independent payload sequence. It does not
-yet encode HE-AAC v2 programme audio or construct a complete DAB+ multiplex.
+DAB+ uses the same Mode-I RF waveform as DAB, but is recorded as a separate
+`DAB+` signal type with an independent payload sequence. It does not yet
+encode HE-AAC v2 programme audio or construct a complete DAB+ multiplex.
 
 FM produces a continuous single-tone, complex-baseband waveform. Its default
 configuration models broadcast-style wideband FM: a 1 kHz audio tone and
