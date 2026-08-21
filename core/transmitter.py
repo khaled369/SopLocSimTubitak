@@ -26,7 +26,7 @@ class Transmitter:
             raise ValueError(f"Unsupported transmission type: {transmission_type}")
         self.signals = []
         # Persistent generator and buffer for streaming
-        self.pal_gen = PalSignalGenerator()
+        self.pal_gen = PalSignalGenerator(seed=self.transmission_config.get("seed"))
         dab_generator = DabPlusSignalGenerator if self.transmission_type == "DAB+" else DabSignalGenerator
         self.dab_gen = dab_generator(seed=self.transmission_config.get("seed"))
         self.fm_gen = FmSignalGenerator(**self.transmission_config) if self.transmission_type == "FM" else None
@@ -77,7 +77,7 @@ class Transmitter:
         # Refill buffer if we don't have enough samples
         while len(self.signal_buffer) < required_samples:
             # Generate 1 frame at a time to append to stream
-            new_data = self.pal_gen.generate_signals(fs=sample_rate, num_of_frames=1)
+            new_data = self.pal_gen.generate_signals(fs=sample_rate, num_of_frames=1, include_chroma=True)
             self.signal_buffer = np.concatenate((self.signal_buffer, new_data))
             
         # Extract the exact chunk needed
@@ -86,7 +86,7 @@ class Transmitter:
         
         # Generate a signal object with given parameters. 
         # We pass the pre-generated data so Signal doesn't generate it again.
-        signal = Signal(data=chunk, sample_rate=sample_rate, carrier_frequency=self.carrier_frequency, timestamp=timestamp, modulation=modulation, standard='PAL', duration=duration)
+        signal = Signal(data=chunk, sample_rate=sample_rate, carrier_frequency=self.carrier_frequency, timestamp=timestamp, modulation="PAL composite colour", standard='PAL', duration=duration)
         self.signals = [(signal, timestamp)]
         # self.timestamps.append(timestamp)   
         return signal

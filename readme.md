@@ -116,14 +116,18 @@ Included simulation effects:
 transmission:
   default: PAL
   transmitters: [PAL, DAB, DAB+]
+  pal:
+    seed: 41
   dab:
     seed: 42
   dab_plus:
     seed: 43
   fm:
     sample_rate: 228000
-    audio_frequency: 1000
     frequency_deviation: 75000
+    stereo: true
+    preemphasis_us: 50
+    pilot_amplitude: 0.1
 ```
 
 The DAB generator implements Mode-I timing (96 ms frames, a 2,656-sample null
@@ -137,9 +141,15 @@ DAB+ uses the same Mode-I RF waveform as DAB, but is recorded as a separate
 `DAB+` signal type with an independent payload sequence. It does not yet
 encode HE-AAC v2 programme audio or construct a complete DAB+ multiplex.
 
-FM produces a continuous single-tone, complex-baseband waveform. Its default
-configuration models broadcast-style wideband FM: a 1 kHz audio tone and
-75 kHz frequency deviation at a 228 kHz sample rate.
+PAL produces a 625-line, 25 fps composite-colour baseband waveform at
+13.5 MHz. It includes horizontal sync, blanking, colour burst, and PAL's
+line-by-line V-axis phase reversal; its active video is random RGB data. Each
+field includes 2.5 H pre-equalization, 2.5 H serrated broad sync, and 2.5 H
+post-equalization; the second field starts at 312.5 H for 2:1 interlace.
+
+FM produces a continuous stereo broadcast multiplex: random L/R programme
+audio is low-pass filtered and pre-emphasized, then combined as L+R, a 19 kHz
+pilot, and DSB-SC L-R at 38 kHz before 75 kHz-deviation complex FM modulation.
 
 Excluded simulation effects:
 1. Sample drop at receivers.

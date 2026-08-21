@@ -52,15 +52,115 @@ V_ARR = [ 0.615, -0.515, -0.100]
 
 
 class PalSignalGenerator:
-    FPS_I = 50
-    SAMP_RATE = 13.5e6              # class variable for default sample rate
+    """Generate PAL-B/G-style composite-colour baseband frames.
 
-    def __init__(self):
+    The active picture is random RGB content.  It is converted to YUV and
+    quadrature-modulated onto the PAL subcarrier with line-by-line V phase
+    alternation.  Horizontal sync, blanking, and colour burst are included.
+    """
+
+    FPS_I = 25
+    SAMP_RATE = 13.5e6
+    FRAME_SAMPLES = 540_000
+    SAMPLES_PER_LINE = 864
+    FRAME_LINES = 625
+    HALF_LINE_SAMPLES = SAMPLES_PER_LINE // 2
+    VISIBLE_LINES = 576
+    H_SYNC_SAMPLES = 63
+    BACK_PORCH_SAMPLES = 77
+    ACTIVE_SAMPLES = 702
+    FRONT_PORCH_SAMPLES = 22
+    ACTIVE_START = H_SYNC_SAMPLES + BACK_PORCH_SAMPLES
+    BURST_START = H_SYNC_SAMPLES + 12
+    BURST_SAMPLES = 30
+    BURST_AMPLITUDE = 0.20
+    EQUALIZATION_PULSE_SAMPLES = 32  # 2.35 us at 13.5 MHz
+    BROAD_SYNC_SAMPLES = 369  # 27.3 us at 13.5 MHz
+    EQUALIZATION_PULSES_PER_SEQUENCE = 5
+    BROAD_SYNC_PULSES = 5
+    FIELD_SYNC_HALF_LINES = (
+        2 * EQUALIZATION_PULSES_PER_SEQUENCE + BROAD_SYNC_PULSES
+    )
+
+    def __init__(self, seed=None):
         self.complete_lum_arr = []
         self.complete_chrom_arr = []
         self.lum_arr = []
         self.chrom_arr = []
         self.include_chroma=False
+        self.rng = np.random.default_rng(seed)
+        self.frame_index = 0
+
+    def generate_composite_frame(self, include_chroma=True):
+        """Return one 625-line, 40 ms PAL composite baseband frame."""
+        lines = np.full((self.FRAME_LINES, self.SAMPLES_PER_LINE), LEVEL_BLANK, dtype=np.float32)
+        lines[:, :self.H_SYNC_SAMPLES] = LEVEL_SYNC
+
+        # Two 288-line active fields, separated by vertical blanking.
+        visible_lines = np.concatenate((np.arange(24, 312), np.arange(336, 624)))
+        rgb = self.rng.random((self.VISIBLE_LINES, self.ACTIVE_SAMPLES, 3), dtype=np.float32)
+        y = rgb @ np.asarray(Y_ARR, dtype=np.float32)
+        active = LEVEL_BLACK + y * (LEVEL_WHITE - LEVEL_BLACK)
+
+        sample_offsets = np.arange(self.ACTIVE_SAMPLES)
+        absolute_indices = (
+            (self.frame_index * self.FRAME_SAMPLES)
+            + visible_lines[:, None] * self.SAMPLES_PER_LINE
+            + self.ACTIVE_START
+            + sample_offsets[None, :]
+        )
+        phase = 2.0 * np.pi * SUBC_FREQ * absolute_indices / self.SAMP_RATE
+        if include_chroma:
+            u = rgb @ np.asarray(U_ARR, dtype=np.float32)
+            v = rgb @ np.asarray(V_ARR, dtype=np.float32)
+            # PAL reverses the V axis on alternate lines.
+            v *= np.where((visible_lines % 2)[:, None] == 0, 1.0, -1.0)
+            active += 0.35 * (u * np.sin(phase) + v * np.cos(phase))
+
+        lines[visible_lines, self.ACTIVE_START:self.ACTIVE_START + self.ACTIVE_SAMPLES] = np.clip(
+            active, LEVEL_SYNC, LEVEL_WHITE
+        )
+
+        if include_chroma:
+            burst_offsets = np.arange(self.BURST_SAMPLES)
+            burst_indices = (
+                self.frame_index * self.FRAME_SAMPLES
+                + np.arange(self.FRAME_LINES)[:, None] * self.SAMPLES_PER_LINE
+                + self.BURST_START
+                + burst_offsets[None, :]
+            )
+            burst_phase = 2.0 * np.pi * SUBC_FREQ * burst_indices / self.SAMP_RATE
+            burst_sign = np.where((np.arange(self.FRAME_LINES) % 2)[:, None] == 0, 1.0, -1.0)
+            lines[:, self.BURST_START:self.BURST_START + self.BURST_SAMPLES] = (
+                LEVEL_BLANK + self.BURST_AMPLITUDE * burst_sign * np.sin(burst_phase)
+            )
+
+        frame = lines.reshape(-1)
+        self._write_field_sync(frame, 0)
+        # The second field starts half a line later, providing 2:1 interlace.
+        self._write_field_sync(frame, self.FRAME_SAMPLES // 2)
+
+        self.frame_index += 1
+        return frame
+
+    def _write_field_sync(self, frame, field_start):
+        """Write PAL equalization and serrated broad-sync pulses for one field.
+
+        A field begins with 2.5 H of pre-equalizing pulses, 2.5 H of broad
+        sync pulses, and 2.5 H of post-equalizing pulses.  The caller places
+        the second sequence at 312.5 H to retain the required half-line offset.
+        """
+        for half_line in range(self.FIELD_SYNC_HALF_LINES):
+            start = field_start + half_line * self.HALF_LINE_SAMPLES
+            end = start + self.HALF_LINE_SAMPLES
+            frame[start:end] = LEVEL_BLANK
+            width = (
+                self.BROAD_SYNC_SAMPLES
+                if self.EQUALIZATION_PULSES_PER_SEQUENCE <= half_line
+                < self.EQUALIZATION_PULSES_PER_SEQUENCE + self.BROAD_SYNC_PULSES
+                else self.EQUALIZATION_PULSE_SAMPLES
+            )
+            frame[start:start + width] = LEVEL_SYNC
     def t2n(self, time):
         return int(round(time*SAMP_RATE))
 
@@ -277,15 +377,17 @@ class PalSignalGenerator:
         #     f.write(samples)
 
         # exit()
-    def generate_signals(self, fs=SAMP_RATE, num_of_frames=10, include_chroma=False, save_sig=False):
-        """ Generate PAL IQ samples. Should be called after initializing the class."""
-        global SAMP_RATE
-        if fs != SAMP_RATE:
-            print("Warning: Changing sample rate from default value may lead to unexpected results!")
-        SAMP_RATE = fs
-        self.include_chroma = include_chroma
-        self.num_of_frames = round(num_of_frames)
-        return self.mainFunction()
+    def generate_signals(self, fs=SAMP_RATE, num_of_frames=10, include_chroma=True, save_sig=False):
+        """Generate one or more PAL composite-colour frames at 13.5 MHz."""
+        if float(fs) != self.SAMP_RATE:
+            raise ValueError("PAL composite generation requires the 13.5 MHz sample rate")
+        frame_count = int(round(num_of_frames))
+        if frame_count < 1:
+            return np.empty(0, dtype=np.float32)
+        return np.concatenate([
+            self.generate_composite_frame(include_chroma=include_chroma)
+            for _ in range(frame_count)
+        ])
 
 if __name__ == "__main__" :
     palSignalGenerator = PalSignalGenerator()

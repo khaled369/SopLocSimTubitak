@@ -92,6 +92,7 @@ def  build_components(args, config):
     transmission_cfg = config.get("transmission", {}) or {}
     default_transmission = transmission_cfg.get("default", "PAL")
     tx_transmissions = transmission_cfg.get("transmitters", []) or []
+    pal_cfg = transmission_cfg.get("pal", {}) or {}
     dab_cfg = transmission_cfg.get("dab", {}) or {}
     dab_plus_cfg = transmission_cfg.get("dab_plus", {}) or {}
     fm_cfg = transmission_cfg.get("fm", {}) or {}
@@ -108,6 +109,7 @@ def  build_components(args, config):
         pos_obj = Position(np.array(pos_val), np.array(vel_val))
         transmission_type = tx_transmissions[i] if i < len(tx_transmissions) else default_transmission
         type_cfg = {
+            "PAL": pal_cfg,
             "DAB": dab_cfg,
             "DAB+": dab_plus_cfg,
             "FM": fm_cfg,
